@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rugby 7s Match Analysis</title>
+  <style>
+    :root{
+      --bg:#0f172a; /* slate-900 */
+      --panel:#111827; /* gray-900 */
+      --muted:#1f2937; /* gray-800 */
+      --text:#e5e7eb; /* gray-200 */
+      --sub:#94a3b8; /* slate-400 */
+      --acc:#22d3ee; /* cyan-400 */
+      --good:#22c55e; --bad:#ef4444; --warn:#f59e0b;
+      --chip:#0b2030;
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:linear-gradient(180deg,#0b1022, #0f172a);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif;}
+    header{
+      display:flex;align-items:center;justify-content:space-between;gap:12px;
+      padding:16px 24px;background:rgba(17,24,39,.7);backdrop-filter:blur(8px);
+      position:sticky;top:0;z-index:10;border-bottom:1px solid #1f2937
+    }
+    header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.4px}
+    header .pill{padding:6px 10px;border-radius:999px;background:var(--chip);color:#a5f3fc;border:1px solid #0e7490}
+    main{padding:20px;max-width:1200px;margin:0 auto;}
+
+    .card{background:linear-gradient(180deg,#0d1328,#0e162f);border:1px solid #1e293b;border-radius:var(--radius);box-shadow:0 10px 30px rgba(0,0,0,.25);}
+    .card h2{margin:0 0 12px;font-size:18px}
+    .card .content{padding:18px}
+
+    .grid{display:grid;gap:16px}
+    .grid.cols-2{grid-template-columns:1.2fr .8fr}
+    .grid.cols-3{grid-template-columns:repeat(3,1fr)}
+    @media (max-width:1024px){.grid.cols-2,.grid.cols-3{grid-template-columns:1fr}}
+
+    .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+    .btn{appearance:none;border:none;background:linear-gradient(180deg,#0ea5e9,#0284c7);color:white;padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:600;box-shadow:0 6px 14px rgba(2,132,199,.35)}
+    .btn.secondary{background:#1f2937;border:1px solid #334155;color:#e2e8f0}
+    .btn.warn{background:linear-gradient(180deg,#f59e0b,#d97706)}
+    .btn.danger{background:linear-gradient(180deg,#ef4444,#b91c1c)}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .field{display:flex;flex-direction:column;gap:6px;min-width:160px}
+    label{font-size:12px;color:var(--sub)}
+    input[type="text"], input[type="number"], input[type="file"], select, textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #233143;background:#0b1224;color:var(--text)}
+    textarea{min-height:78px}
+    table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #1e293b;border-radius:12px;overflow:hidden}
+    th,td{padding:10px 12px;border-bottom:1px solid #1e293b;vertical-align:middle}
+    th{background:#0a1428;color:#cbd5e1;text-align:left;font-weight:600}
+    tr:hover td{background:#0b172f}
+    td small{color:var(--sub)}
+    .tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #0ea5e9;background:#051622;color:#a5f3fc}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media (max-width:800px){.split{grid-template-columns:1fr}}
+    .video-wrap{position:relative;background:#0a1428;border:1px solid #1e293b;border-radius:16px;overflow:hidden}
+    .video-wrap video{width:100%;height:auto;display:block;background:#000}
+    .muted{color:#94a3b8}
+    .notice{font-size:12px;color:#cbd5e1;background:#0b1224;border:1px dashed #334155;border-radius:12px;padding:10px 12px}
+    .section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .kpi{display:flex;gap:12px;flex-wrap:wrap}
+    .kpi .chip{padding:8px 10px;border-radius:12px;background:#0b1224;border:1px solid #1e293b}
+    .kpi b{font-size:14px}
+    .right{margin-left:auto}
+    .footer{opacity:.8;font-size:12px;text-align:center;margin:30px 0;color:#94a3b8}
+    .role-badge{padding:6px 10px;border-radius:999px;border:1px solid #334155;background:#0b1224;color:#e2e8f0}
+    .hl-good{color:var(--good)} .hl-bad{color:var(--bad)} .hl-warn{color:var(--warn)}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🏉 Rugby Sevens – Match Analysis</h1>
+    <div class="row">
+      <span id="roleBadge" class="role-badge">Not signed in</span>
+      <button class="btn secondary" id="btnSignOut" style="display:none">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Auth / Role Selection -->
+    <div class="card" id="authCard">
+      <div class="content">
+        <div class="section-title"><h2>Sign in</h2><span class="muted">Demo only – client-side roles (no backend)</span></div>
+        <div class="row">
+          <div class="field" style="flex:1">
+            <label>Choose role</label>
+            <select id="roleSelect">
+              <option value="analyst">Team Analyst (super user)</option>
+              <option value="player">Player</option>
+            </select>
+          </div>
+          <div class="field" style="flex:1" id="playerNameField">
+            <label>Player name (for Player role)</label>
+            <input id="playerNameInput" type="text" placeholder="e.g., A. Otieno" />
+          </div>
+          <div class="field" style="align-self:flex-end">
+            <button class="btn" id="btnEnter">Enter</button>
+          </div>
+        </div>
+        <p class="notice">⚠️ This demo stores data locally in your browser using <b>localStorage</b>. For real access control (players editing only their stats, analyst video hosting, multi-user), add a backend with authentication and a database.</p>
+      </div>
+    </div>
+
+    <!-- Analyst View -->
+    <section id="analystView" style="display:none">
+      <div class="grid cols-2">
+        <div class="card">
+          <div class="content">
+            <div class="section-title">
+              <h2>Match Setup</h2>
+              <div class="toolbar">
+                <button class="btn" id="btnSaveMatch">Save Match</button>
+                <button class="btn secondary" id="btnExportJSON">Export JSON</button>
+                <label class="btn secondary" for="importJSON">Import JSON</label>
+                <input id="importJSON" type="file" accept="application/json" style="display:none" />
+                <button class="btn warn" id="btnClearAll">Clear All</button>
+              </div>
+            </div>
+            <div class="grid cols-3">
+              <div class="field"><label>Date</label><input id="matchDate" type="date"></div>
+              <div class="field"><label>Opponent</label><input id="matchOpponent" type="text" placeholder="University X"></div>
+              <div class="field"><label>Venue</label><input id="matchVenue" type="text" placeholder="Home / Away / Stadium"></div>
+              <div class="field"><label>Weather</label><input id="matchWeather" type="text" placeholder="Sunny / Rainy / Windy"></div>
+              <div class="field"><label>Result</label>
+                <select id="matchResult"><option value="">—</option><option>W</option><option>L</option><option>D</option></select>
+              </div>
+              <div class="field"><label>Notes</label><input id="matchNotes" type="text" placeholder="Cup QF, Pool B, etc."></div>
+            </div>
+            <div class="split" style="margin-top:14px">
+              <div class="field">
+                <label>Upload match video (MP4/WEBM)</label>
+                <input id="videoInput" type="file" accept="video/*">
+                <small class="muted">Large files may exceed browser storage. Prefer short clips or use the JSON export (stats only) and host video elsewhere for production.</small>
+              </div>
+              <div class="field">
+                <label>Or paste video URL (https)</label>
+                <input id="videoURL" type="text" placeholder="https://...">
+                <small class="muted">If provided, this URL is saved instead of the uploaded file.</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card video-wrap">
+          <video id="matchVideo" controls></video>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="content">
+          <div class="section-title">
+            <h2>Roster & Analyst Stats</h2>
+            <div class="toolbar">
+              <input id="newPlayerName" type="text" placeholder="Add player name" />
+              <button class="btn" id="btnAddPlayer">Add Player</button>
+            </div>
+          </div>
+          <div class="notice">Analyst can edit the <b>Analyst</b> columns. Players will later add their own stats in the <b>Player Self</b> columns when signed in as themselves.</div>
+          <div style="overflow:auto;margin-top:12px">
+            <table id="statsTable"></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Player View -->
+    <section id="playerView" style="display:none">
+      <div class="card video-wrap">
+        <video id="playerVideo" controls></video>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="content">
+          <div class="section-title">
+            <h2>My Stats vs Analyst</h2>
+            <div class="kpi" id="playerKPI"></div>
+          </div>
+          <div class="notice">You can only edit your own stats column. Analyst stats are read-only. Click <b>Save My Stats</b> when done.</div>
+          <div style="overflow:auto;margin-top:12px">
+            <table id="playerTable"></table>
+          </div>
+          <div class="toolbar" style="margin-top:12px">
+            <button class="btn" id="btnSaveMyStats">Save My Stats</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">© University Rugby Sevens • No-backend demo. Add real authentication & DB (e.g., Firebase, Supabase, or Node/Express + Postgres) for production.</div>
+  </main>
+
+  <script>
+    /**
+     * Simple no-backend data model stored in localStorage
+     * matchData = {
+     *   meta: {date, opponent, venue, weather, result, notes},
+     *   video: { type: 'dataUrl'|'url'|null, value: string|null },
+     *   roster: string[],
+     *   analystStats: { [playerName]: StatRow },
+     *   playerStats: { [playerName]: StatRow } // each player edits only their row when logged in as that player
+     * }
+     */
+
+    const DEFAULT_STAT = () => ({
+      tries: 0, assists: 0, tackles: 0, missedTackles: 0,
+      lineBreaks: 0, meters: 0, penalties: 0
+    });
+
+    const lsKey = 'r7s_match_data_v1';
+
+    const $ = (sel) => document.querySelector(sel);
+
+    let session = { role: null, playerName: null };
+    let state = loadState();
+
+    function loadState(){
+      try {
+        const raw = localStorage.getItem(lsKey);
+        if(!raw) return { meta:{}, video:{type:null,value:null}, roster:[], analystStats:{}, playerStats:{} };
+        const data = JSON.parse(raw);
+        // sanity
+        data.roster ||= []; data.analystStats ||= {}; data.playerStats ||= {};
+        data.video ||= {type:null,value:null}; data.meta ||= {};
+        return data;
+      } catch(e){
+        console.warn('Failed to parse state', e); return { meta:{}, video:{type:null,value:null}, roster:[], analystStats:{}, playerStats:{} };
+      }
+    }
+    function saveState(){ localStorage.setItem(lsKey, JSON.stringify(state)); }
+
+    // ---------------- Auth -----------------
+    const roleSelect = $('#roleSelect');
+    const playerNameField = $('#playerNameField');
+    roleSelect.addEventListener('change', ()=>{
+      playerNameField.style.display = roleSelect.value === 'player' ? 'block' : 'none';
+    });
+    roleSelect.dispatchEvent(new Event('change'));
+
+    $('#btnEnter').addEventListener('click', ()=>{
+      const role = roleSelect.value;
+      const name = $('#playerNameInput').value.trim();
+      if(role === 'player' && !name){ alert('Enter your player name to proceed.'); return; }
+      session.role = role; session.playerName = role==='player'? name : null;
+      $('#authCard').style.display = 'none';
+      $('#btnSignOut').style.display = 'inline-flex';
+      $('#roleBadge').textContent = role==='analyst' ? 'Role: Analyst' : `Role: Player (${session.playerName})`;
+      render();
+    });
+
+    $('#btnSignOut').addEventListener('click', ()=>{ location.reload(); });
+
+    // --------------- Analyst UI ---------------
+    const analystView = $('#analystView');
+    const statsTable = $('#statsTable');
+
+    function bindAnalystInputs(){
+      // populate meta
+      $('#matchDate').value = state.meta.date || '';
+      $('#matchOpponent').value = state.meta.opponent || '';
+      $('#matchVenue').value = state.meta.venue || '';
+      $('#matchWeather').value = state.meta.weather || '';
+      $('#matchResult').value = state.meta.result || '';
+      $('#matchNotes').value = state.meta.notes || '';
+
+      // video
+      const vEl = $('#matchVideo');
+      if(state.video && state.video.value){ vEl.src = state.video.value; }
+      else { vEl.removeAttribute('src'); vEl.load(); }
+
+      $('#videoInput').addEventListener('change', async (e)=>{
+        const file = e.target.files[0];
+        if(!file) return;
+        if(file.size > 35*1024*1024){
+          alert('Warning: Large video. Many browsers limit localStorage to ~5–10MB; use URL mode or a backend for big files. I will still try to embed using base64 but it may fail.');
+        }
+        const dataUrl = await fileToDataURL(file);
+        state.video = {type:'dataUrl', value:dataUrl};
+        saveState();
+        $('#matchVideo').src = dataUrl;
+        $('#playerVideo').src = dataUrl;
+      });
+
+      $('#videoURL').addEventListener('change', (e)=>{
+        const url = e.target.value.trim();
+        if(!url) return;
+        state.video = {type:'url', value:url}; saveState();
+        $('#matchVideo').src = url; $('#playerVideo').src = url;
+      });
+
+      $('#btnSaveMatch').addEventListener('click', ()=>{
+        state.meta = {
+          date: $('#matchDate').value,
+          opponent: $('#matchOpponent').value,
+          venue: $('#matchVenue').value,
+          weather: $('#matchWeather').value,
+          result: $('#matchResult').value,
+          notes: $('#matchNotes').value,
+        };
+        saveState();
+        alert('Match saved');
+      });
+
+      $('#btnAddPlayer').addEventListener('click', ()=>{
+        const name = $('#newPlayerName').value.trim();
+        if(!name) return;
+        if(state.roster.includes(name)){ alert('Player already exists.'); return; }
+        state.roster.push(name);
+        state.analystStats[name] = DEFAULT_STAT();
+        // Keep player self stats untouched (created on demand).
+        saveState();
+        $('#newPlayerName').value = '';
+        renderStatsTable();
+      });
+
+      $('#btnClearAll').addEventListener('click', ()=>{
+        if(confirm('This will erase all local data for this match. Continue?')){
+          localStorage.removeItem(lsKey); state = loadState(); render();
+        }
+      });
+
+      $('#btnExportJSON').addEventListener('click', ()=>{
+        const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = exportFileName(); a.click();
+        setTimeout(()=>URL.revokeObjectURL(url), 1000);
+      });
+      $('#importJSON').addEventListener('change', async (e)=>{
+        const file = e.target.files[0]; if(!file) return;
+        const text = await file.text();
+        try{ state = JSON.parse(text); saveState(); render(); alert('Import successful'); }
+        catch(err){ alert('Invalid JSON'); }
+      });
+    }
+
+    function exportFileName(){
+      const d = state.meta.date || 'match';
+      const opp = (state.meta.opponent||'opponent').replace(/\s+/g,'_');
+      return `r7s_${d}_${opp}.json`;
+    }
+
+    function fileToDataURL(file){
+      return new Promise((res,rej)=>{
+        const fr = new FileReader();
+        fr.onload = () => res(fr.result);
+        fr.onerror = rej;
+        fr.readAsDataURL(file);
+      });
+    }
+
+    const STAT_FIELDS = [
+      { key:'tries', label:'Tries' },
+      { key:'assists', label:'Assists' },
+      { key:'tackles', label:'Tackles' },
+      { key:'missedTackles', label:'Missed' },
+      { key:'lineBreaks', label:'Line Breaks' },
+      { key:'meters', label:'Meters' },
+      { key:'penalties', label:'Penalties' },
+    ];
+
+    function renderStatsTable(){
+      const headers = ['Player','Analyst: Tries','Assists','Tackles','Missed','Line Breaks','Meters','Penalties','Player Self: Tries','Assists','Tackles','Missed','Line Breaks','Meters','Penalties'];
+      const thead = `<thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>`;
+      const rows = state.roster.map(name=>{
+        const a = state.analystStats[name] || DEFAULT_STAT();
+        const p = state.playerStats[name] || DEFAULT_STAT();
+        return `<tr data-name="${name}">
+          <td><b>${name}</b></td>
+          ${STAT_FIELDS.map(f=>`<td><input type="number" min="0" data-scope="analyst" data-field="${f.key}" value="${a[f.key]||0}"></td>`).join('')}
+          ${STAT_FIELDS.map(f=>`<td><input type="number" min="0" data-scope="player" data-field="${f.key}" value="${p[f.key]||0}" disabled></td>`).join('')}
+        </tr>`;
+      }).join('');
+      statsTable.innerHTML = `${thead}<tbody>${rows}</tbody>`;
+
+      // Bind changes for analyst inputs only
+      statsTable.querySelectorAll('tbody tr').forEach(tr=>{
+        const name = tr.dataset.name;
+        tr.querySelectorAll('input[data-scope="analyst"]').forEach(inp=>{
+          inp.addEventListener('change',()=>{
+            const key = inp.dataset.field; const val = toInt(inp.value);
+            state.analystStats[name] ||= DEFAULT_STAT();
+            state.analystStats[name][key] = val; saveState();
+          });
+        });
+      });
+    }
+
+    function toInt(v){ const n = parseInt(v,10); return isNaN(n)?0:n; }
+
+    // --------------- Player UI ---------------
+    const playerView = $('#playerView');
+    const playerTable = $('#playerTable');
+    const playerKPI = $('#playerKPI');
+
+    function renderPlayer(){
+      // video
+      const v = state.video?.value; const pv = $('#playerVideo');
+      if(v){ pv.src = v; } else { pv.removeAttribute('src'); pv.load(); }
+
+      // KPIs for this player
+      const name = session.playerName;
+      const a = state.analystStats[name] || DEFAULT_STAT();
+      const p = state.playerStats[name] || DEFAULT_STAT();
+      playerKPI.innerHTML = `
+        <div class="chip"><b>Analyst Tries:</b> ${a.tries}</div>
+        <div class="chip"><b>My Tries:</b> ${p.tries}</div>
+        <div class="chip"><b>Tackles:</b> A ${a.tackles} / Me ${p.tackles}</div>
+        <div class="chip"><b>Line Breaks:</b> A ${a.lineBreaks} / Me ${p.lineBreaks}</div>
+      `;
+
+      // Table: everyone visible, only this player's self cells editable
+      const headers = ['Player','Analyst: Tries','Assists','Tackles','Missed','Line Breaks','Meters','Penalties','My Stats: Tries','Assists','Tackles','Missed','Line Breaks','Meters','Penalties'];
+      const thead = `<thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>`;
+      const rows = state.roster.map(n=>{
+        const aa = state.analystStats[n] || DEFAULT_STAT();
+        const pp = state.playerStats[n] || DEFAULT_STAT();
+        const editable = (n === name);
+        return `<tr data-name="${n}">
+          <td><b>${n}</b>${editable? ' <span class="tag">you</span>':''}</td>
+          ${STAT_FIELDS.map(f=>`<td>${aa[f.key]||0}</td>`).join('')}
+          ${STAT_FIELDS.map(f=>`<td>${editable ? `<input type="number" min="0" data-field="${f.key}" value="${pp[f.key]||0}">` : `<input type="number" value="${pp[f.key]||0}" disabled>`}</td>`).join('')}
+        </tr>`;
+      }).join('');
+      playerTable.innerHTML = `${thead}<tbody>${rows}</tbody>`;
+
+      // Bind only the logged-in player's inputs
+      const myRow = playerTable.querySelector(`tr[data-name="${name}"]`);
+      if(myRow){
+        myRow.querySelectorAll('input[type="number"]').forEach(inp=>{
+          inp.addEventListener('change', ()=>{
+            const key = inp.dataset.field; const val = toInt(inp.value);
+            state.playerStats[name] ||= DEFAULT_STAT();
+            state.playerStats[name][key] = val; saveState();
+          });
+        });
+      }
+
+      $('#btnSaveMyStats').onclick = ()=>{ saveState(); alert('Your stats saved'); };
+    }
+
+    // --------------- Render entry points ---------------
+    function render(){
+      if(session.role === 'analyst'){
+        analystView.style.display = 'block'; playerView.style.display = 'none';
+        bindAnalystInputs(); renderStatsTable();
+        // mirror video to player view too
+        const v = state.video?.value; if(v){ $('#playerVideo').src = v; }
+      } else if(session.role === 'player'){
+        analystView.style.display = 'none'; playerView.style.display = 'block';
+        renderPlayer();
+      }
+    }
+
+    // Initial render (no role yet)
+    // Preload any existing video into both players for continuity
+    if(state.video?.value){ $('#matchVideo').src = state.video.value; $('#playerVideo').src = state.video.value; }
+  </script>
+</body>
+</html>
